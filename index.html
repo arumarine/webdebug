@@ -1,115 +1,28 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>URV_PROFILER_V2 | BEHAVIORAL_ANALYSIS</title>
-    <style>
-        body { background: #050505; color: #00ff41; font-family: 'Courier New', monospace; padding: 20px; line-height: 1.4; }
-        .header { border-bottom: 2px solid #00ff41; margin-bottom: 20px; padding-bottom: 10px; }
-        .module { border: 1px solid #00ff41; padding: 15px; margin-bottom: 15px; background: #000; }
-        .status-ok { color: #00ff41; }
-        .status-fail { color: #ff4444; }
-        .status-hit { color: #ffff00; font-weight: bold; background: #330000; padding: 2px 5px; }
-        .log { font-size: 11px; color: #888; height: 120px; overflow-y: auto; border-top: 1px solid #222; margin-top: 10px; padding-top: 5px; }
-        .log-entry { margin-bottom: 2px; }
-    </style>
-</head>
-<body>
-    <div class="header">
-        <h2>URV_Surgical_Probe_V2</h2>
-        <p>Target: NetFront NX / Firmware 22.5.0 <br>Mode: <strong>Obscure Behavioral Analysis</strong></p>
-    </div>
-
-    <div class="module" id="mod-gc">
-        <strong>[1] GC Reference Cycle (Zombie Objects)</strong><br>
-        Status: <span id="gc-status">Awaiting...</span>
-        <div id="gc-log" class="log"></div>
-    </div>
-
-    <div class="module" id="mod-oom">
-        <strong>[2] Heap Pressure (Blob Exhaustion)</strong><br>
-        Status: <span id="oom-status">Awaiting...</span>
-        <div id="oom-log" class="log"></div>
-    </div>
-
-    <div class="module" id="mod-bind">
-        <strong>[3] Native Binding (String Boundary)</strong><br>
-        Status: <span id="bind-status">Awaiting...</span>
-        <div id="bind-log" class="log"></div>
-    </div>
+<html>
+<head><title>PROBE</title></head>
+<body style="background:#000;color:#0f0;font-family:monospace;">
+    <div id="log">Initializing Smasher...</div>
     <script>
-        function log(id, msg) {
-            const el = document.getElementById(id + '-log');
-            const div = document.createElement('div');
-            div.className = 'log-entry';
-            div.innerHTML = `> ${msg}`;
-            el.appendChild(div);
-            el.scrollTop = el.scrollHeight;
-        }
-
-        function setStatus(id, text, className) {
-            const el = document.getElementById(id + '-status');
-            el.innerText = text;
-            el.className = className;
-        }
-
-        async function testGC() {
-            log('gc', 'Initializing circular reference chain...');
+        const log = (m) => document.getElementById('log').innerHTML += `<br>> ${m}`;
+        
+        async function smash() {
+            log('Generating De Bruijn sequence...');
+            // Unique pattern to identify the exact offset of the crash
+            let pattern = "Aa0Aa1Bb0Bb1Cc0Cc1Dd0Dd1Ee0Ee1Ff0Ff1Gg0Gg1Hh0Hh1Ii0Ii1Jj0Jj1Kk0Kk1Ll0Ll1Mm0Mm1Nn0Nn1Oo0Oo1Pp0Pp1Qq0Qq1Rr0Rr1Ss0Ss1Tt0Tt1Uu0Uu1Vv0Vv1Ww0Ww1Xx0Xx1Yy0Yy1Zz0Zz1";
+            while(pattern.length < 3000) { pattern += "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"; }
+            
+            log('Pushing 3000 bytes to boundary...');
             try {
-                let root = { id: "root" };
-                let current = root;
-                for(let i = 0; i < 10000; i++) {
-                    let node = { id: i, next: current };
-                    current = node;
-                }
-                log('gc', 'Cycle complete. Triggering layout shift...');
-                window.resizeBy(0,0); 
-                setStatus('gc', 'Stable/Patched', 'status-ok');
+                // We trigger the overflow via alert to force the "Notification" leak
+                window.alert(pattern.substring(0, 3000));
             } catch(e) {
-                log('gc', 'Exception: ' + e.message);
-                setStatus('gc', 'Anomaly Detected', 'status-hit');
+                log('Caught: ' + e.message);
             }
+            log('Smashed. Check the Switch notification box NOW.');
         }
 
-        async function testOOM() {
-            log('oom', 'Filling heap with Blobs...');
-            try {
-                let blobs = [];
-                for(let i = 0; i < 5000; i++) {
-                    blobs.push(new Blob([new ArrayBuffer(1024 * 64)])); // 64KB chunks
-                    if (i % 100 === 0) log('oom', `Allocated ${i} blocks...`);
-                }
-                log('oom', 'Pressure applied. Checking stability...');
-                setStatus('oom', 'Stable', 'status-ok');
-            } catch(e) {
-                log('oom', 'Crash/OOM: ' + e.message);
-                setStatus('oom', 'Heap Overflow', 'status-hit');
-            }
-        }
-
-        async function testBind() {
-            log('bind', 'Testing native string boundary...');
-            try {
-                let longString = "A".repeat(65536); 
-                let testVal = window.alert(longString); 
-                log('bind', 'Boundary handled normally.');
-                setStatus('bind', 'Stable', 'status-ok');
-            } catch(e) {
-                log('bind', 'Boundary Violation: ' + e.message);
-                setStatus('bind', 'Buffer Overflow', 'status-hit');
-            }
-        }
-
-        async function runAll() {
-            await testGC();
-            await new Promise(r => setTimeout(r, 1000));
-            await testOOM();
-            await new Promise(r => setTimeout(r, 1000));
-            await testBind();
-        }
-
-        // Auto-start the probe
-        window.onload = runAll;
+        window.onload = smash;
     </script>
 </body>
 </html>
