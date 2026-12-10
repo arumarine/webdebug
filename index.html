@@ -1,47 +1,49 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-    <title>URV_PROFILER_V1</title>
+    <meta charset="UTF-8">
+    <title>URV_PROFILER_V2 | BEHAVIORAL_ANALYSIS</title>
     <style>
-        body { background: #0a0a0a; color: #00ff41; font-family: 'Courier New', monospace; padding: 20px; }
-        .module { border: 1px solid #00ff41; padding: 10px; margin-bottom: 10px; background: #000; }
+        body { background: #050505; color: #00ff41; font-family: 'Courier New', monospace; padding: 20px; line-height: 1.4; }
+        .header { border-bottom: 2px solid #00ff41; margin-bottom: 20px; padding-bottom: 10px; }
+        .module { border: 1px solid #00ff41; padding: 15px; margin-bottom: 15px; background: #000; }
         .status-ok { color: #00ff41; }
         .status-fail { color: #ff4444; }
-        .status-hit { color: #ffff00; font-weight: bold; background: #330000; }
-        .log { font-size: 12px; color: #aaa; height: 100px; overflow-y: auto; border-top: 1px solid #333; margin-top: 10px; }
+        .status-hit { color: #ffff00; font-weight: bold; background: #330000; padding: 2px 5px; }
+        .log { font-size: 11px; color: #888; height: 120px; overflow-y: auto; border-top: 1px solid #222; margin-top: 10px; padding-top: 5px; }
+        .log-entry { margin-bottom: 2px; }
     </style>
 </head>
 <body>
     <div class="header">
-        <h2>URV_Surgical_Probe</h2>
-        <p>Target: NetFront NX / WebKit 613.0</p>
+        <h2>URV_Surgical_Probe_V2</h2>
+        <p>Target: NetFront NX / Firmware 22.5.0 <br>Mode: <strong>Obscure Behavioral Analysis</strong></p>
     </div>
 
-    <!-- CVE-2022-48503: Bounds Check Probe -->
-    <div class="module" id="mod-bounds">
-        <strong>[1] Bounds Check (CVE-2022-48503)</strong><br>
-        Status: <span id="bounds-status">Testing...</span>
-        <div id="bounds-log" class="log"></div>
+    <div class="module" id="mod-gc">
+        <strong>[1] GC Reference Cycle (Zombie Objects)</strong><br>
+        Status: <span id="gc-status">Awaiting...</span>
+        <div id="gc-log" class="log"></div>
     </div>
 
-    <!-- CVE-2022-26709: DOM UAF Probe -->
-    <div class="module" id="mod-uaf">
-        <strong>[2] DOM UAF (CVE-2022-26709)</strong><br>
-        Status: <span id="uaf-status">Testing...</span>
-        <div id="uaf-log" class="log"></div>
+    <div class="module" id="mod-oom">
+        <strong>[2] Heap Pressure (Blob Exhaustion)</strong><br>
+        Status: <span id="oom-status">Awaiting...</span>
+        <div id="oom-log" class="log"></div>
     </div>
 
-    <!-- CVE-2022-32893: OOB Write Probe -->
-    <div class="module" id="mod-oob">
-        <strong>[3] OOB Write (CVE-2022-32893)</strong><br>
-        Status: <span id="oob-status">Testing...</span>
-        <div id="oob-log" class="log"></div>
+    <div class="module" id="mod-bind">
+        <strong>[3] Native Binding (String Boundary)</strong><br>
+        Status: <span id="bind-status">Awaiting...</span>
+        <div id="bind-log" class="log"></div>
     </div>
-
     <script>
         function log(id, msg) {
             const el = document.getElementById(id + '-log');
-            el.innerHTML += `> ${msg}<br>`;
+            const div = document.createElement('div');
+            div.className = 'log-entry';
+            div.innerHTML = `> ${msg}`;
+            el.appendChild(div);
             el.scrollTop = el.scrollHeight;
         }
 
@@ -51,84 +53,63 @@
             el.className = className;
         }
 
-        async function testBounds() {
-            log('bounds', 'Initializing TypedArray...');
+        async function testGC() {
+            log('gc', 'Initializing circular reference chain...');
             try {
-                let buf = new ArrayBuffer(16);
-                let view = new Uint8Array(buf);
-                // Attempt to read outside of bounds
-                let leak = view[100]; 
-                if (leak !== undefined) {
-                    log('bounds', 'LEAK DETECTED: ' + leak);
-                    setStatus('bounds', 'VULNERABLE', 'status-hit');
-                } else {
-                    setStatus('bounds', 'Patched/Secure', 'status-ok');
+                let root = { id: "root" };
+                let current = root;
+                for(let i = 0; i < 10000; i++) {
+                    let node = { id: i, next: current };
+                    current = node;
                 }
+                log('gc', 'Cycle complete. Triggering layout shift...');
+                window.resizeBy(0,0); 
+                setStatus('gc', 'Stable/Patched', 'status-ok');
             } catch(e) {
-                setStatus('bounds', 'Error', 'status-fail');
+                log('gc', 'Exception: ' + e.message);
+                setStatus('gc', 'Anomaly Detected', 'status-hit');
             }
         }
 
-        async function testUAF() {
-            log('uaf', 'Creating DOM elements...');
+        async function testOOM() {
+            log('oom', 'Filling heap with Blobs...');
             try {
-                // Create a target element and a listener
-                let target = document.createElement('div');
-                target.addEventListener('webkitresize', () => {
-                    log('uaf', 'Event triggered on potentially freed memory!');
-                });
-                document.body.appendChild(target);
-
-                log('uaf', 'Triggering deletion and race condition...');
-                // Attempt to trigger a Use-After-Free by deleting the element 
-                // while a process is still referencing it.
-                target.remove();
-                
-                // Forcing a garbage collection hint or layout shift to expose the UAF
-                window.dispatchEvent(new Event('resize')); 
-
-                log('uaf', 'Probe sent. If browser crashed, UAF is likely.');
-                setStatus('uaf', 'Testing...', 'status-ok');
-            } catch(e) {
-                setStatus('uaf', 'Error', 'status-fail');
-            }
-        }
-
-        async function testOOB() {
-            log('oob', 'Preparing Type Confusion...');
-            try {
-                // This is a simplified probe for the OOB write primitive
-                let array = new Array(10);
-                let buffer = new ArrayBuffer(16);
-                let view = new Uint32Array(buffer);
-                
-                log('oob', 'Attempting out-of-bounds write...');
-                // Attempting to write past the buffer into the next object
-                // In a vulnerable WebKit version, this doesn't throw an error but corrupts memory
-                view[5] = 0xDEADBEEF; 
-                
-                log('oob', 'Write operation completed.');
-                setStatus('oob', 'Analysis Pending', 'status-ok');
-                
-                // If the browser doesn't crash immediately, we check if we can 
-                // read back a corrupted value from a different object.
-                if (view[5] === 0xDEADBEEF) {
-                    log('oob', 'Memory modified successfully.');
+                let blobs = [];
+                for(let i = 0; i < 5000; i++) {
+                    blobs.push(new Blob([new ArrayBuffer(1024 * 64)])); // 64KB chunks
+                    if (i % 100 === 0) log('oom', `Allocated ${i} blocks...`);
                 }
+                log('oom', 'Pressure applied. Checking stability...');
+                setStatus('oom', 'Stable', 'status-ok');
             } catch(e) {
-                log('oob', 'Caught expected error: ' + e.message);
-                setStatus('oob', 'Secure/Patched', 'status-ok');
+                log('oom', 'Crash/OOM: ' + e.message);
+                setStatus('oom', 'Heap Overflow', 'status-hit');
             }
         }
 
-        // Execution Chain
-        (async () => {
-            await testBounds();
+        async function testBind() {
+            log('bind', 'Testing native string boundary...');
+            try {
+                let longString = "A".repeat(65536); 
+                let testVal = window.alert(longString); 
+                log('bind', 'Boundary handled normally.');
+                setStatus('bind', 'Stable', 'status-ok');
+            } catch(e) {
+                log('bind', 'Boundary Violation: ' + e.message);
+                setStatus('bind', 'Buffer Overflow', 'status-hit');
+            }
+        }
+
+        async function runAll() {
+            await testGC();
             await new Promise(r => setTimeout(r, 1000));
-            await testUAF();
+            await testOOM();
             await new Promise(r => setTimeout(r, 1000));
-            await testOOB();
-        })();
+            await testBind();
+        }
+
+        // Auto-start the probe
+        window.onload = runAll;
     </script>
 </body>
 </html>
