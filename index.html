@@ -2,37 +2,53 @@
 <html>
 <head>
     <style>
-        body { margin: 0; overflow: hidden; background: black; }
-        #flash { width: 100vw; height: 100vh; }
+        body { margin: 0; overflow: hidden; background: black; color: #0f0; font-family: monospace; }
+        #flash { width: 100vw; height: 100vh; position: absolute; z-index: -1; }
+        #status { position: absolute; top: 10px; left: 10px; font-size: 14px; }
     </style>
 </head>
 <body>
     <div id="flash"></div>
+    <div id="status">SQUEEZING...</div>
     <script>
         const f = document.getElementById('flash');
-        
-        // This function does nothing but waste CPU cycles
-        function waste() {
+        const s = document.getElementById('status');
+
+        function stress() {
+            // Heavy math to choke the CPU
             let x = 0;
-            for(let i = 0; i < 1000000; i++) { 
-                x += Math.sqrt(i) * Math.atan(i); 
+            for(let i = 0; i < 500000; i++) { x += Math.sqrt(i); }
+        }
+
+        async function squeeze() {
+            while(true) {
+                // 1. Visual Flash
+                f.style.backgroundColor = (f.style.backgroundColor === 'white') ? 'black' : 'white';
+                
+                // 2. CPU Stress
+                stress();
+
+                // 3. THE SQUEEZE: Attempt to access/modify a "Zombie" object
+                try {
+                    let target = { a: 1 };
+                    // Force the object to be "deleted" by the engine but keep a reference
+                    let ref = target;
+                    target = null; 
+                    
+                    // Try to trigger a crash by accessing the now-null-ish reference
+                    // in a tight loop while the CPU is lagging
+                    for(let j=0; j<100; j++) {
+                        let val = ref.a; 
+                    }
+                } catch(e) {
+                    s.innerText = "SQUEEZE HIT: " + e.message;
+                }
+                
+                await new Promise(r => requestAnimationFrame(r));
             }
         }
 
-        // The Loop: Flash the screen, then waste CPU
-        function loop() {
-            // Toggle color
-            f.style.backgroundColor = (f.style.backgroundColor === 'white') ? 'black' : 'white';
-            
-            // Stress the CPU
-            waste();
-            
-            // Request next frame
-            requestAnimationFrame(loop);
-        }
-
-        // Start the stress test
-        loop();
+        squeeze();
     </script>
 </body>
 </html>
