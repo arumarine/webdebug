@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>System Diagnostics</title>
+    <style>
+        body { background: #050505; color: #00ff00; font-family: 'Courier New', monospace; padding: 20px; line-height: 1.4; }
+        .log-entry { margin-bottom: 5px; border-bottom: 1px solid #222; }
+        .highlight { color: #ffffff; font-weight: bold; }
+        #status { color: #ff00ff; font-weight: bold; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <div id="status">SYSTEM STATUS: PROBING...</div>
+    <div id="log"></div>
+
+    <script>
+        const logDiv = document.getElementById('log');
+        function writeLog(msg, highlight = false) {
+            const span = document.createElement('div');
+            span.className = 'log-entry';
+            span.innerHTML = `${highlight ? '<span class="highlight">' : ''} ${msg} ${highlight ? '</span>' : ''}`;
+            logDiv.appendChild(span);
+        }
+
+        writeLog("Initializing Probe for FW 23.0.6...");
+
+        // --- TEST 1: User Agent & Versioning ---
+        writeLog("UA: " + navigator.userAgent);
+        
+        // --- TEST 2: JIT (Just-In-Time) Compiler Detection ---
+        // If JIT is active, the second loop will be significantly faster than the first.
+        function testJIT() {
+            const iterations = 10000000;
+            let sum = 0;
+
+            // First run: Cold start
+            let start1 = performance.now();
+            for (let i = 0; i < iterations; i++) { sum += Math.sqrt(i); }
+            let end1 = performance.now();
+            let time1 = end1 - start1;
+
+            // Second run: JIT should have optimized the loop
+            let start2 = performance.now();
+            for (let i = 0; i < iterations; i++) { sum += Math.sqrt(i); }
+            let end2 = performance.now();
+            let time2 = end2 - start2;
+
+            writeLog("Cold Loop: " + time1.toFixed(2) + "ms");
+            writeLog("Hot Loop: " + time2.toFixed(2) + "ms");
+            
+            if (time2 < time1 * 0.5) {
+                writeLog("RESULT: JIT is ACTIVE", true);
+            } else {
+                writeLog("RESULT: JIT is DISABLED/LOCKED", true);
+            }
+        }
+        testJIT();
+
+        // --- TEST 3: Memory Pressure/Heap Layout ---
+        // Attempt to allocate large chunks to see where the browser crashes.
+        try {
+            writeLog("Testing Heap Allocation...");
+            let heap = [];
+            for (let i = 0; i < 1000; i++) {
+                heap.push(new Array(10000).fill(0));
+            }
+            writeLog("Heap 10MB: SUCCESS");
+        } catch (e) {
+            writeLog("Heap Crash: " + e.message, true);
+        }
+
+        writeLog("Probe Complete.");
+        document.getElementById('status').innerHTML = "SYSTEM STATUS: PROBE COMPLETE";
+    </script>
+</body>
+</html>
