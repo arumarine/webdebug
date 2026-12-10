@@ -1,59 +1,38 @@
 <!DOCTYPE html>
-<html style="background:#000;color:#f00;font-family:monospace;">
-<body style="margin:0; overflow:hidden;">
-    <div id="log" style="padding:10px; font-size:12px;">INITIATING HEAP STORM...</div>
+<html>
+<head>
+    <style>
+        body { margin: 0; overflow: hidden; background: black; }
+        #flash { width: 100vw; height: 100vh; }
+    </style>
+</head>
+<body>
+    <div id="flash"></div>
     <script>
-        const log = (m) => {
-            const l = document.getElementById('log');
-            l.innerHTML += `<br>> ${m}`;
-        };
-
-        async function storm() {
-            log('Phase 1: Binary Heap Spray [0xDEADBEEF]...');
-            try {
-                let spray = [];
-                // Fill memory with predictable 32-bit patterns to create a "landing pad"
-                for(let i = 0; i < 2000; i++) {
-                    spray.push(new Uint32Array(1024).fill(0xDEADBEEF)); 
-                    if(i % 200 === 0) log(`Sprayed ${i} blocks...`);
-                }
-            } catch(e) { log('Spray hit ceiling: ' + e.message); }
-
-            log('Phase 2: Recursive Stack Exhaustion...');
-            try {
-                // Force the engine to handle deeply nested function calls
-                function recurse(n) {
-                    if (n <= 0) return "bottom";
-                    return recurse(n - 1);
-                }
-                // Attempting to trigger a stack overflow
-                recurse(100000); 
-            } catch(e) { log('Stack pressure: ' + e.message); }
-
-            log('Phase 3: Type Confusion & Pointer Trigger...');
-            try {
-                // Create a conflict: treat a binary array as a JavaScript object
-                let trigger = new Uint8Array(1024).fill(0x41); 
-                
-                // Attempting to trigger a "Use-After-Free" by manipulating the prototype 
-                // of a temporary object while the spray is still in memory.
-                let ghost = {};
-                Object.defineProperty(ghost, 'exploit', {
-                    get: function() { 
-                        // This function executes during the "get" call
-                        // We try to access a memory region that should be protected
-                        return this.constructor.prototype.toString.call(null);
-                    }
-                });
-                
-                log('Triggering Ghost Access...');
-                let result = ghost.exploit;
-            } catch(e) { log('Confusion hit: ' + e.message); }
-
-            log('STORM COMPLETE. Check for system instability.');
+        const f = document.getElementById('flash');
+        
+        // This function does nothing but waste CPU cycles
+        function waste() {
+            let x = 0;
+            for(let i = 0; i < 1000000; i++) { 
+                x += Math.sqrt(i) * Math.atan(i); 
+            }
         }
 
-        window.onload = storm;
+        // The Loop: Flash the screen, then waste CPU
+        function loop() {
+            // Toggle color
+            f.style.backgroundColor = (f.style.backgroundColor === 'white') ? 'black' : 'white';
+            
+            // Stress the CPU
+            waste();
+            
+            // Request next frame
+            requestAnimationFrame(loop);
+        }
+
+        // Start the stress test
+        loop();
     </script>
 </body>
 </html>
