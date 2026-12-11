@@ -1,306 +1,213 @@
 
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SUNSET // Core 0.1</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>webdebug - Project Zero</title>
 <style>
-* { box-sizing:border-box; }
 body {
-  margin:0; padding:18px;
-  background:#071014; color:#c8f7f2;
-  font:14px monospace;
+  background: #101820;
+  color: #e8f0f5;
+  font-family: sans-serif;
+  padding: 20px;
+  max-width: 850px;
+  margin: auto;
 }
-h1 { color:#36f5dc; letter-spacing:4px; }
-h2 { color:#36f5dc; font-size:15px; }
+h1 { color: #70e1b5; }
 .panel {
-  border:1px solid #176b68;
-  background:#0b191e;
-  padding:14px; margin:12px 0;
+  background: #17232d;
+  border: 1px solid #30424f;
+  border-radius: 10px;
+  padding: 15px;
+  margin: 15px 0;
 }
+.item {
+  padding: 9px;
+  border-bottom: 1px solid #30424f;
+  overflow-wrap: anywhere;
+}
+.label { color: #9fb0bc; }
+.value { color: #70e1b5; }
 button {
-  background:#073b3a; color:#55ffe5;
-  border:1px solid #36f5dc;
-  padding:12px; margin:4px 0;
-  font:inherit; width:100%;
+  padding: 12px;
+  margin: 5px;
+  background: #70e1b5;
+  border: none;
+  border-radius: 6px;
+  font-weight: bold;
 }
-button:disabled { opacity:.5; }
-#log {
-  width:100%; height:240px;
-  background:#03090c; color:#8df7d9;
-  border:1px solid #176b68;
-  padding:10px; font:12px monospace;
+textarea {
+  width: 100%;
+  min-height: 180px;
+  background: #0b1117;
+  color: white;
 }
-.muted { color:#709b98; }
-.good { color:#55e6a5; }
-.bad { color:#ff7777; }
 </style>
 </head>
 <body>
 
-<h1>SUNSET</h1>
-<div class="muted">CORE 0.1 // MARIKO RESEARCH</div>
+<h1>webdebug</h1>
+<p>PROJECT ZERO - Browser reconnaissance v1</p>
 
 <div class="panel">
-  <h2>TEST CONTROL</h2>
-  <div id="status">READY</div>
-  <p id="progress" class="muted">No tests executed.</p>
-  <button id="run">RUN TEST SUITE</button>
-  <button id="copy">COPY RESULTS</button>
+<h2>Environment</h2>
+<div id="environment"></div>
 </div>
 
 <div class="panel">
-  <h2>RESULTS</h2>
-  <textarea id="log" readonly></textarea>
+<h2>Available APIs</h2>
+<div id="apis"></div>
+</div>
+
+<div class="panel">
+<h2>Functional tests</h2>
+<div id="tests"></div>
+</div>
+
+<div class="panel">
+<h2>Diagnostic report</h2>
+<button onclick="copyReport()">Copy report</button>
+<button onclick="runChecks()">Run again</button>
+<textarea id="report" readonly></textarea>
 </div>
 
 <script>
-(function () {
-  "use strict";
+"use strict";
 
-  var output = document.getElementById("log");
-  var status = document.getElementById("status");
-  var progress = document.getElementById("progress");
-  var runButton = document.getElementById("run");
+function addItem(target, label, value) {
+  var item = document.createElement("div");
+  item.className = "item";
 
-  var results = [];
-  var running = false;
+  var name = document.createElement("span");
+  name.className = "label";
+  name.textContent = label + ": ";
 
-  function record(name, result, detail) {
-    var entry = {
-      test: name,
-      result: result,
-      detail: detail || "",
-      time: new Date().toISOString()
-    };
+  var result = document.createElement("span");
+  result.className = "value";
+  result.textContent = String(value);
 
-    results.push(entry);
+  item.appendChild(name);
+  item.appendChild(result);
+  target.appendChild(item);
+}
 
-    output.value +=
-      "[" + result + "] " + name +
-      (detail ? " :: " + detail : "") + "\n";
+function runChecks() {
+  var environment = document.getElementById("environment");
+  var apis = document.getElementById("apis");
+  var tests = document.getElementById("tests");
 
-    output.scrollTop = output.scrollHeight;
-  }
+  environment.innerHTML = "";
+  apis.innerHTML = "";
+  tests.innerHTML = "";
 
-  function test(name, callback) {
-    try {
-      callback();
-      record(name, "PASS");
-    } catch (e) {
-      record(name, "ERROR",
-        e && e.name ? e.name + ": " + e.message : String(e));
-    }
-  }
+  var nav = navigator;
+  var report = {
+    timestamp: new Date().toISOString(),
+    environment: {},
+    apis: {},
+    tests: {}
+  };
 
-  function runSuite() {
-    if (running) return;
+  var env = {
+    userAgent: nav.userAgent,
+    platform: nav.platform || "Unavailable",
+    language: nav.language,
+    vendor: nav.vendor || "Unavailable",
+    hardwareConcurrency: nav.hardwareConcurrency || "Unavailable",
+    screenWidth: screen.width,
+    screenHeight: screen.height,
+    viewportWidth: innerWidth,
+    viewportHeight: innerHeight,
+    secureContext: window.isSecureContext
+  };
 
-    running = true;
-    runButton.disabled = true;
-    results = [];
-    output.value = "";
+  Object.keys(env).forEach(function(key) {
+    addItem(environment, key, env[key]);
+    report.environment[key] = env[key];
+  });
 
-    status.innerHTML = "RUNNING";
-    record("environment.userAgent", "INFO", navigator.userAgent);
-    record("environment.platform", "INFO",
-      navigator.platform || "unavailable");
+  var features = {
+    Promise: typeof Promise,
+    Fetch: typeof fetch,
+    XMLHttpRequest: typeof XMLHttpRequest,
+    WebAssembly: typeof WebAssembly,
+    TypedArrays: typeof Uint8Array,
+    SharedArrayBuffer: typeof SharedArrayBuffer,
+    Atomics: typeof Atomics,
+    BigInt: typeof BigInt,
+    WebCrypto: !!(crypto && crypto.subtle),
+    IndexedDB: !!window.indexedDB,
+    LocalStorage: typeof localStorage,
+    SessionStorage: typeof sessionStorage,
+    WebWorkers: typeof Worker,
+    MutationObserver: typeof MutationObserver,
+    ResizeObserver: typeof ResizeObserver,
+    WebGL: !!document.createElement("canvas").getContext("webgl"),
+    WebGL2: !!document.createElement("canvas").getContext("webgl2"),
+    PerformanceMemory: !!(performance && performance.memory)
+  };
 
-    // 1. JavaScript runtime basics
+  Object.keys(features).forEach(function(key) {
+    var value = features[key];
+    addItem(apis, key, value);
+    report.apis[key] = value;
+  });
 
-    test("JS.object-properties", function () {
-      var o = { a:1, b:2 };
-      if (o.a !== 1 || o.b !== 2) throw Error("Property mismatch");
-    });
-
-    test("JS.array-mutations", function () {
-      var a = [1,2,3];
-      a.push(4);
-      a.splice(1,1);
-      if (a.length !== 3 || a[1] !== 3) throw Error("Array mismatch");
-    });
-
-    test("JS.prototype-inheritance", function () {
-      var parent = { value:42 };
-      var child = Object.create(parent);
-      if (child.value !== 42) throw Error("Inheritance mismatch");
-    });
-
-    test("JS.property-descriptors", function () {
-      var o = {};
-      Object.defineProperty(o, "x", {
-        value:10, enumerable:true
-      });
-      if (o.x !== 10) throw Error("Descriptor mismatch");
-    });
-
-    test("JS.json-roundtrip", function () {
-      var value = { a:[1,2,3], b:"sunset", c:true };
-      var copy = JSON.parse(JSON.stringify(value));
-      if (copy.a[2] !== 3 || copy.b !== "sunset")
-        throw Error("JSON mismatch");
-    });
-
-    test("JS.regexp-basic", function () {
-      var re = /sun(set)?/i;
-      if (!re.test("SUNSET")) throw Error("Regex mismatch");
-    });
-
-    // 2. DOM lifecycle
-
-    test("DOM.create-remove", function () {
-      var el = document.createElement("div");
-      el.id = "sunset-test";
-      document.body.appendChild(el);
-      if (!document.getElementById("sunset-test"))
-        throw Error("Element missing");
-      document.body.removeChild(el);
-    });
-
-    test("DOM.attributes", function () {
-      var el = document.createElement("div");
-      el.setAttribute("data-test", "42");
-      if (el.getAttribute("data-test") !== "42")
-        throw Error("Attribute mismatch");
-    });
-
-    test("DOM.tree-reparent", function () {
-      var a = document.createElement("div");
-      var b = document.createElement("div");
-      var c = document.createElement("span");
-
-      a.appendChild(c);
-      b.appendChild(c);
-
-      if (c.parentNode !== b || a.childNodes.length !== 0)
-        throw Error("Reparent mismatch");
-    });
-
-    test("DOM.clone-node", function () {
-      var el = document.createElement("div");
-      el.innerHTML = "<span>test</span>";
-      var clone = el.cloneNode(true);
-
-      if (!clone.firstChild) throw Error("Clone missing child");
-    });
-
-    // 3. CSS parsing and style handling
-
-    test("CSS.style-properties", function () {
-      var el = document.createElement("div");
-      el.style.width = "100px";
-      el.style.opacity = "0.5";
-
-      if (!el.style.width) throw Error("Width unavailable");
-    });
-
-    test("CSS.rule-insertion", function () {
-      var style = document.createElement("style");
-      document.head.appendChild(style);
-
-      var sheet = style.sheet;
-      if (sheet && sheet.insertRule) {
-        sheet.insertRule(".sunset-test { color: cyan; }", 0);
-        if (sheet.cssRules.length !== 1)
-          throw Error("Rule count mismatch");
-      }
-
-      document.head.removeChild(style);
-    });
-
-    // 4. URL and encoding behaviour
-
-    test("URL.anchor-parser", function () {
-      var a = document.createElement("a");
-      a.href = "https://example.com/path?q=1";
-
-      if (a.hostname !== "example.com")
-        throw Error("Hostname mismatch");
-    });
-
-    test("Encoding.uri-roundtrip", function () {
-      var value = "Sunset test / 123";
-      if (decodeURIComponent(encodeURIComponent(value)) !== value)
-        throw Error("Encoding mismatch");
-    });
-
-    // 5. Bounded typed-array correctness
-
-    test("Memory.typed-array-bounds", function () {
-      var a = new Uint8Array(256);
-      var i;
-
-      for (i = 0; i < a.length; i++) {
-        a[i] = i & 255;
-      }
-
-      for (i = 0; i < a.length; i++) {
-        if (a[i] !== (i & 255))
-          throw Error("Mismatch at index " + i);
-      }
-    });
-
-    test("Memory.arraybuffer-view", function () {
-      var buffer = new ArrayBuffer(64);
-      var view = new Uint32Array(buffer);
-
-      view[0] = 123456;
-      if (view[0] !== 123456)
-        throw Error("View mismatch");
-    });
-
-    // 6. Small repeated lifecycle tests
-
-    test("Lifecycle.create-dispose", function () {
-      var i;
-      for (i = 0; i < 40; i++) {
-        var el = document.createElement("div");
-        el.appendChild(document.createTextNode("test"));
-        el.textContent = "";
-      }
-    });
-
-    // Finish
-
-    var passed = 0;
-    var errors = 0;
-    var j;
-
-    for (j = 0; j < results.length; j++) {
-      if (results[j].result === "PASS") passed++;
-      if (results[j].result === "ERROR") errors++;
-    }
-
-    record("suite.summary", "INFO",
-      "Passed: " + passed + " | Errors: " + errors);
-
-    progress.innerHTML =
-      "Completed " + results.length + " tests.";
-
-    status.innerHTML = errors === 0 ?
-      "COMPLETED // NO TEST ERRORS" :
-      "COMPLETED // ERRORS FOUND";
-
-    running = false;
-    runButton.disabled = false;
-  }
-
-  runButton.onclick = runSuite;
-
-  document.getElementById("copy").onclick = function () {
-    output.focus();
-    output.select();
-
-    try {
-      document.execCommand("copy");
-      status.innerHTML = "RESULTS COPY REQUESTED";
-    } catch (e) {
-      status.innerHTML = "SELECT AND COPY RESULTS MANUALLY";
+  var functionalTests = {
+    JSON: function() {
+      return JSON.parse(JSON.stringify({test: true})).test;
+    },
+    TypedArray: function() {
+      var a = new Uint8Array(4);
+      a[0] = 42;
+      return a[0] === 42;
+    },
+    Canvas: function() {
+      return !!document.createElement("canvas").getContext("2d");
+    },
+    Date: function() {
+      return isFinite(Date.now());
+    },
+    Timers: function() {
+      return typeof setTimeout === "function";
     }
   };
 
-})();
+  Object.keys(functionalTests).forEach(function(key) {
+    try {
+      var result = functionalTests[key]();
+      addItem(tests, key, result);
+      report.tests[key] = result;
+    } catch(error) {
+      addItem(tests, key, "ERROR: " + error.message);
+      report.tests[key] = "ERROR: " + error.message;
+    }
+  });
+
+  document.getElementById("report").value =
+    JSON.stringify(report, null, 2);
+}
+
+function copyReport() {
+  var box = document.getElementById("report");
+  box.focus();
+  box.select();
+
+  try {
+    document.execCommand("copy");
+    alert("Report copied if clipboard access is supported.");
+  } catch(error) {
+    alert("Clipboard unavailable. Report remains visible.");
+  }
+}
+
+window.addEventListener("error", function(event) {
+  console.log("Browser error:", event.message);
+});
+
+runChecks();
 </script>
+
 </body>
 </html>
