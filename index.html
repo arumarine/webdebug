@@ -1,47 +1,292 @@
+
 <!DOCTYPE html>
-<html style="background:black; color:#0f0; font-family:monospace;">
+<html lang="en">
 <head>
-    <style>
-        body { margin: 0; overflow: hidden; }
-        #status { position: absolute; top: 10px; left: 10px; font-size: 14px; color: #0f0; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SUNSET // NetFront NX Diagnostics</title>
+
+<style>
+:root {
+  --cyan: #20e6ef;
+  --bg: #050b12;
+  --panel: #0b1722;
+  --muted: #7895a5;
+  --line: #153744;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 20px;
+  background: var(--bg);
+  color: #d8faff;
+  font-family: Consolas, monospace;
+}
+
+header {
+  border-bottom: 1px solid var(--cyan);
+  padding-bottom: 16px;
+  margin-bottom: 20px;
+}
+
+h1 {
+  color: var(--cyan);
+  letter-spacing: 5px;
+  margin: 0;
+  font-size: 30px;
+}
+
+.subtitle {
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 8px;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 15px;
+  margin-bottom: 15px;
+}
+
+h2 {
+  color: var(--cyan);
+  font-size: 14px;
+  letter-spacing: 2px;
+  margin-top: 0;
+}
+
+.entry {
+  display: grid;
+  grid-template-columns: minmax(110px, 35%) 1fr;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid #142a35;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.entry:last-child { border: 0; }
+
+.key { color: var(--muted); }
+.value { color: #d8faff; }
+
+button {
+  background: transparent;
+  border: 1px solid var(--cyan);
+  color: var(--cyan);
+  padding: 12px 16px;
+  font-family: inherit;
+  cursor: pointer;
+  border-radius: 5px;
+}
+
+button:active {
+  background: #10333a;
+}
+
+#status {
+  color: var(--cyan);
+  font-size: 12px;
+  margin: 15px 0;
+}
+
+footer {
+  color: var(--muted);
+  font-size: 10px;
+  text-align: center;
+  padding: 20px 0;
+}
+</style>
 </head>
+
 <body>
-    <div id="status">MIRRORING HEAP...</div>
-    <script>
-        const s = document.getElementById('status');
-        let spray = [];
 
-        async function mirror() {
-            try {
-                // 1. HEAP SPRAY
-                // We fill the memory with "mirrors" (repetitive patterns)
-                // This makes it likely that a memory leak will hit one of our patterns
-                for(let i = 0; i < 10000; i++) {
-                    spray.push(new Array(100).fill("A".repeat(100)));
-                    if(i % 100 === 0) s.innerText = `SPRAYING: ${i}/10000`;
-                }
-                s.innerText = "HEAP SATURATED. ATTEMPTING JUMP...";
+<header>
+  <h1>SUNSET</h1>
+  <div class="subtitle">
+    HORIZON OS SECURITY RESEARCH // DIAGNOSTICS v0.1
+  </div>
+</header>
 
-                // 2. THE JUMP (Type Confusion)
-                // We try to force the browser to treat a string as an object
-                while(true) {
-                    try {
-                        let target = spray[Math.floor(Math.random() * spray.length)];
-                        // This attempt to access a property of a string in a tight loop
-                        // is designed to trigger an optimization flaw in the JIT compiler.
-                        let trigger = target[0].toString.call(target[0]);
-                    } catch(e) {
-                        s.innerText = "SQUEEZE HIT: " + e.message;
-                    }
-                    await new Promise(r => setTimeout(r, 1));
-                }
-            } catch(fatal) {
-                s.innerText = "FATAL ERROR: " + fatal.message;
-            }
-        }
+<div class="panel">
+  <h2>01 // BROWSER IDENTIFICATION</h2>
+  <div id="browser"></div>
+</div>
 
-        mirror();
-    </script>
+<div class="panel">
+  <h2>02 // JAVASCRIPT CAPABILITIES</h2>
+  <div id="javascript"></div>
+</div>
+
+<div class="panel">
+  <h2>03 // WEB API SUPPORT</h2>
+  <div id="apis"></div>
+</div>
+
+<div class="panel">
+  <h2>04 // DISPLAY ENVIRONMENT</h2>
+  <div id="display"></div>
+</div>
+
+<div class="panel">
+  <h2>05 // RUNTIME TEST</h2>
+  <div id="runtime"></div>
+</div>
+
+<div id="status">[ READY ] Diagnostics initialized.</div>
+
+<button onclick="runDiagnostics()">RUN DIAGNOSTICS AGAIN</button>
+<button onclick="copyReport()">COPY REPORT</button>
+
+<footer>
+  PROJECT SUNSET // MARIKO RESEARCH<br>
+  Diagnostic data is collected locally in this page.
+</footer>
+
+<script>
+"use strict";
+
+const report = {};
+
+function addEntry(container, key, value) {
+  const row = document.createElement("div");
+  row.className = "entry";
+
+  const k = document.createElement("span");
+  k.className = "key";
+  k.textContent = key;
+
+  const v = document.createElement("span");
+  v.className = "value";
+  v.textContent = String(value);
+
+  row.append(k, v);
+  container.appendChild(row);
+}
+
+function section(id, data) {
+  const el = document.getElementById(id);
+  el.replaceChildren();
+
+  for (const [key, value] of Object.entries(data)) {
+    addEntry(el, key, value);
+  }
+}
+
+function runDiagnostics() {
+  document.getElementById("status").textContent =
+    "[ RUNNING ] Collecting browser metadata...";
+
+  try {
+    report.browser = {
+      userAgent: navigator.userAgent,
+      platform: navigator.platform || "Unavailable",
+      vendor: navigator.vendor || "Unavailable",
+      language: navigator.language,
+      languages: navigator.languages
+        ? navigator.languages.join(", ")
+        : "Unavailable",
+      online: navigator.onLine,
+      cookiesEnabled: navigator.cookieEnabled
+    };
+
+    report.javascript = {
+      strictMode: (function () {
+        return this === undefined;
+      })(),
+      promises: typeof Promise,
+      asyncFunctions: typeof (async function () {}),
+      generators: typeof (function* () {}),
+      symbols: typeof Symbol,
+      map: typeof Map,
+      set: typeof Set,
+      weakMap: typeof WeakMap,
+      proxy: typeof Proxy,
+      reflect: typeof Reflect,
+      bigInt: typeof BigInt,
+      sharedArrayBuffer: typeof SharedArrayBuffer,
+      webAssembly: typeof WebAssembly,
+      worker: typeof Worker,
+      fetch: typeof fetch
+    };
+
+    report.apis = {
+      localStorage: typeof Storage,
+      indexedDB: typeof indexedDB,
+      webSocket: typeof WebSocket,
+      canvas: typeof document.createElement("canvas").getContext,
+      webGL: typeof WebGLRenderingContext,
+      webGL2: typeof WebGL2RenderingContext,
+      audioContext: typeof AudioContext,
+      performance: typeof performance,
+      performanceMemory: typeof performance.memory,
+      requestAnimationFrame: typeof requestAnimationFrame,
+      mutationObserver: typeof MutationObserver,
+      resizeObserver: typeof ResizeObserver,
+      serviceWorker: typeof navigator.serviceWorker,
+      mediaDevices: typeof navigator.mediaDevices
+    };
+
+    report.display = {
+      width: screen.width,
+      height: screen.height,
+      availableWidth: screen.availWidth,
+      availableHeight: screen.availHeight,
+      colorDepth: screen.colorDepth,
+      pixelDepth: screen.pixelDepth,
+      devicePixelRatio: window.devicePixelRatio,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight
+    };
+
+    report.runtime = {
+      date: new Date().toISOString(),
+      urlProtocol: location.protocol,
+      documentMode: document.compatMode,
+      documentReadyState: document.readyState,
+      domElementCount: document.getElementsByTagName("*").length
+    };
+
+    section("browser", report.browser);
+    section("javascript", report.javascript);
+    section("apis", report.apis);
+    section("display", report.display);
+    section("runtime", report.runtime);
+
+    document.getElementById("status").textContent =
+      "[ COMPLETE ] Diagnostic collection successful.";
+
+  } catch (error) {
+    document.getElementById("status").textContent =
+      "[ ERROR ] " + error.name + ": " + error.message;
+  }
+}
+
+function copyReport() {
+  const output = JSON.stringify(report, null, 2);
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(output)
+      .then(() => {
+        document.getElementById("status").textContent =
+          "[ COPIED ] Report copied.";
+      })
+      .catch(() => {
+        document.getElementById("status").textContent =
+          "[ ERROR ] Clipboard unavailable.";
+      });
+  } else {
+    document.getElementById("status").textContent =
+      "[ UNAVAILABLE ] Clipboard API not supported.";
+  }
+}
+
+runDiagnostics();
+</script>
+
 </body>
 </html>
