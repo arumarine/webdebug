@@ -1,292 +1,306 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SUNSET // NetFront NX Diagnostics</title>
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SUNSET // Core 0.1</title>
 <style>
-:root {
-  --cyan: #20e6ef;
-  --bg: #050b12;
-  --panel: #0b1722;
-  --muted: #7895a5;
-  --line: #153744;
-}
-
-* { box-sizing: border-box; }
-
+* { box-sizing:border-box; }
 body {
-  margin: 0;
-  padding: 20px;
-  background: var(--bg);
-  color: #d8faff;
-  font-family: Consolas, monospace;
+  margin:0; padding:18px;
+  background:#071014; color:#c8f7f2;
+  font:14px monospace;
 }
-
-header {
-  border-bottom: 1px solid var(--cyan);
-  padding-bottom: 16px;
-  margin-bottom: 20px;
-}
-
-h1 {
-  color: var(--cyan);
-  letter-spacing: 5px;
-  margin: 0;
-  font-size: 30px;
-}
-
-.subtitle {
-  color: var(--muted);
-  font-size: 11px;
-  margin-top: 8px;
-}
-
+h1 { color:#36f5dc; letter-spacing:4px; }
+h2 { color:#36f5dc; font-size:15px; }
 .panel {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 15px;
-  margin-bottom: 15px;
+  border:1px solid #176b68;
+  background:#0b191e;
+  padding:14px; margin:12px 0;
 }
-
-h2 {
-  color: var(--cyan);
-  font-size: 14px;
-  letter-spacing: 2px;
-  margin-top: 0;
-}
-
-.entry {
-  display: grid;
-  grid-template-columns: minmax(110px, 35%) 1fr;
-  gap: 10px;
-  padding: 9px 0;
-  border-bottom: 1px solid #142a35;
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
-
-.entry:last-child { border: 0; }
-
-.key { color: var(--muted); }
-.value { color: #d8faff; }
-
 button {
-  background: transparent;
-  border: 1px solid var(--cyan);
-  color: var(--cyan);
-  padding: 12px 16px;
-  font-family: inherit;
-  cursor: pointer;
-  border-radius: 5px;
+  background:#073b3a; color:#55ffe5;
+  border:1px solid #36f5dc;
+  padding:12px; margin:4px 0;
+  font:inherit; width:100%;
 }
-
-button:active {
-  background: #10333a;
+button:disabled { opacity:.5; }
+#log {
+  width:100%; height:240px;
+  background:#03090c; color:#8df7d9;
+  border:1px solid #176b68;
+  padding:10px; font:12px monospace;
 }
-
-#status {
-  color: var(--cyan);
-  font-size: 12px;
-  margin: 15px 0;
-}
-
-footer {
-  color: var(--muted);
-  font-size: 10px;
-  text-align: center;
-  padding: 20px 0;
-}
+.muted { color:#709b98; }
+.good { color:#55e6a5; }
+.bad { color:#ff7777; }
 </style>
 </head>
-
 <body>
 
-<header>
-  <h1>SUNSET</h1>
-  <div class="subtitle">
-    HORIZON OS SECURITY RESEARCH // DIAGNOSTICS v0.1
-  </div>
-</header>
+<h1>SUNSET</h1>
+<div class="muted">CORE 0.1 // MARIKO RESEARCH</div>
 
 <div class="panel">
-  <h2>01 // BROWSER IDENTIFICATION</h2>
-  <div id="browser"></div>
+  <h2>TEST CONTROL</h2>
+  <div id="status">READY</div>
+  <p id="progress" class="muted">No tests executed.</p>
+  <button id="run">RUN TEST SUITE</button>
+  <button id="copy">COPY RESULTS</button>
 </div>
 
 <div class="panel">
-  <h2>02 // JAVASCRIPT CAPABILITIES</h2>
-  <div id="javascript"></div>
+  <h2>RESULTS</h2>
+  <textarea id="log" readonly></textarea>
 </div>
-
-<div class="panel">
-  <h2>03 // WEB API SUPPORT</h2>
-  <div id="apis"></div>
-</div>
-
-<div class="panel">
-  <h2>04 // DISPLAY ENVIRONMENT</h2>
-  <div id="display"></div>
-</div>
-
-<div class="panel">
-  <h2>05 // RUNTIME TEST</h2>
-  <div id="runtime"></div>
-</div>
-
-<div id="status">[ READY ] Diagnostics initialized.</div>
-
-<button onclick="runDiagnostics()">RUN DIAGNOSTICS AGAIN</button>
-<button onclick="copyReport()">COPY REPORT</button>
-
-<footer>
-  PROJECT SUNSET // MARIKO RESEARCH<br>
-  Diagnostic data is collected locally in this page.
-</footer>
 
 <script>
-"use strict";
+(function () {
+  "use strict";
 
-const report = {};
+  var output = document.getElementById("log");
+  var status = document.getElementById("status");
+  var progress = document.getElementById("progress");
+  var runButton = document.getElementById("run");
 
-function addEntry(container, key, value) {
-  const row = document.createElement("div");
-  row.className = "entry";
+  var results = [];
+  var running = false;
 
-  const k = document.createElement("span");
-  k.className = "key";
-  k.textContent = key;
+  function record(name, result, detail) {
+    var entry = {
+      test: name,
+      result: result,
+      detail: detail || "",
+      time: new Date().toISOString()
+    };
 
-  const v = document.createElement("span");
-  v.className = "value";
-  v.textContent = String(value);
+    results.push(entry);
 
-  row.append(k, v);
-  container.appendChild(row);
-}
+    output.value +=
+      "[" + result + "] " + name +
+      (detail ? " :: " + detail : "") + "\n";
 
-function section(id, data) {
-  const el = document.getElementById(id);
-  el.replaceChildren();
-
-  for (const [key, value] of Object.entries(data)) {
-    addEntry(el, key, value);
+    output.scrollTop = output.scrollHeight;
   }
-}
 
-function runDiagnostics() {
-  document.getElementById("status").textContent =
-    "[ RUNNING ] Collecting browser metadata...";
-
-  try {
-    report.browser = {
-      userAgent: navigator.userAgent,
-      platform: navigator.platform || "Unavailable",
-      vendor: navigator.vendor || "Unavailable",
-      language: navigator.language,
-      languages: navigator.languages
-        ? navigator.languages.join(", ")
-        : "Unavailable",
-      online: navigator.onLine,
-      cookiesEnabled: navigator.cookieEnabled
-    };
-
-    report.javascript = {
-      strictMode: (function () {
-        return this === undefined;
-      })(),
-      promises: typeof Promise,
-      asyncFunctions: typeof (async function () {}),
-      generators: typeof (function* () {}),
-      symbols: typeof Symbol,
-      map: typeof Map,
-      set: typeof Set,
-      weakMap: typeof WeakMap,
-      proxy: typeof Proxy,
-      reflect: typeof Reflect,
-      bigInt: typeof BigInt,
-      sharedArrayBuffer: typeof SharedArrayBuffer,
-      webAssembly: typeof WebAssembly,
-      worker: typeof Worker,
-      fetch: typeof fetch
-    };
-
-    report.apis = {
-      localStorage: typeof Storage,
-      indexedDB: typeof indexedDB,
-      webSocket: typeof WebSocket,
-      canvas: typeof document.createElement("canvas").getContext,
-      webGL: typeof WebGLRenderingContext,
-      webGL2: typeof WebGL2RenderingContext,
-      audioContext: typeof AudioContext,
-      performance: typeof performance,
-      performanceMemory: typeof performance.memory,
-      requestAnimationFrame: typeof requestAnimationFrame,
-      mutationObserver: typeof MutationObserver,
-      resizeObserver: typeof ResizeObserver,
-      serviceWorker: typeof navigator.serviceWorker,
-      mediaDevices: typeof navigator.mediaDevices
-    };
-
-    report.display = {
-      width: screen.width,
-      height: screen.height,
-      availableWidth: screen.availWidth,
-      availableHeight: screen.availHeight,
-      colorDepth: screen.colorDepth,
-      pixelDepth: screen.pixelDepth,
-      devicePixelRatio: window.devicePixelRatio,
-      viewportWidth: window.innerWidth,
-      viewportHeight: window.innerHeight
-    };
-
-    report.runtime = {
-      date: new Date().toISOString(),
-      urlProtocol: location.protocol,
-      documentMode: document.compatMode,
-      documentReadyState: document.readyState,
-      domElementCount: document.getElementsByTagName("*").length
-    };
-
-    section("browser", report.browser);
-    section("javascript", report.javascript);
-    section("apis", report.apis);
-    section("display", report.display);
-    section("runtime", report.runtime);
-
-    document.getElementById("status").textContent =
-      "[ COMPLETE ] Diagnostic collection successful.";
-
-  } catch (error) {
-    document.getElementById("status").textContent =
-      "[ ERROR ] " + error.name + ": " + error.message;
+  function test(name, callback) {
+    try {
+      callback();
+      record(name, "PASS");
+    } catch (e) {
+      record(name, "ERROR",
+        e && e.name ? e.name + ": " + e.message : String(e));
+    }
   }
-}
 
-function copyReport() {
-  const output = JSON.stringify(report, null, 2);
+  function runSuite() {
+    if (running) return;
 
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(output)
-      .then(() => {
-        document.getElementById("status").textContent =
-          "[ COPIED ] Report copied.";
-      })
-      .catch(() => {
-        document.getElementById("status").textContent =
-          "[ ERROR ] Clipboard unavailable.";
+    running = true;
+    runButton.disabled = true;
+    results = [];
+    output.value = "";
+
+    status.innerHTML = "RUNNING";
+    record("environment.userAgent", "INFO", navigator.userAgent);
+    record("environment.platform", "INFO",
+      navigator.platform || "unavailable");
+
+    // 1. JavaScript runtime basics
+
+    test("JS.object-properties", function () {
+      var o = { a:1, b:2 };
+      if (o.a !== 1 || o.b !== 2) throw Error("Property mismatch");
+    });
+
+    test("JS.array-mutations", function () {
+      var a = [1,2,3];
+      a.push(4);
+      a.splice(1,1);
+      if (a.length !== 3 || a[1] !== 3) throw Error("Array mismatch");
+    });
+
+    test("JS.prototype-inheritance", function () {
+      var parent = { value:42 };
+      var child = Object.create(parent);
+      if (child.value !== 42) throw Error("Inheritance mismatch");
+    });
+
+    test("JS.property-descriptors", function () {
+      var o = {};
+      Object.defineProperty(o, "x", {
+        value:10, enumerable:true
       });
-  } else {
-    document.getElementById("status").textContent =
-      "[ UNAVAILABLE ] Clipboard API not supported.";
+      if (o.x !== 10) throw Error("Descriptor mismatch");
+    });
+
+    test("JS.json-roundtrip", function () {
+      var value = { a:[1,2,3], b:"sunset", c:true };
+      var copy = JSON.parse(JSON.stringify(value));
+      if (copy.a[2] !== 3 || copy.b !== "sunset")
+        throw Error("JSON mismatch");
+    });
+
+    test("JS.regexp-basic", function () {
+      var re = /sun(set)?/i;
+      if (!re.test("SUNSET")) throw Error("Regex mismatch");
+    });
+
+    // 2. DOM lifecycle
+
+    test("DOM.create-remove", function () {
+      var el = document.createElement("div");
+      el.id = "sunset-test";
+      document.body.appendChild(el);
+      if (!document.getElementById("sunset-test"))
+        throw Error("Element missing");
+      document.body.removeChild(el);
+    });
+
+    test("DOM.attributes", function () {
+      var el = document.createElement("div");
+      el.setAttribute("data-test", "42");
+      if (el.getAttribute("data-test") !== "42")
+        throw Error("Attribute mismatch");
+    });
+
+    test("DOM.tree-reparent", function () {
+      var a = document.createElement("div");
+      var b = document.createElement("div");
+      var c = document.createElement("span");
+
+      a.appendChild(c);
+      b.appendChild(c);
+
+      if (c.parentNode !== b || a.childNodes.length !== 0)
+        throw Error("Reparent mismatch");
+    });
+
+    test("DOM.clone-node", function () {
+      var el = document.createElement("div");
+      el.innerHTML = "<span>test</span>";
+      var clone = el.cloneNode(true);
+
+      if (!clone.firstChild) throw Error("Clone missing child");
+    });
+
+    // 3. CSS parsing and style handling
+
+    test("CSS.style-properties", function () {
+      var el = document.createElement("div");
+      el.style.width = "100px";
+      el.style.opacity = "0.5";
+
+      if (!el.style.width) throw Error("Width unavailable");
+    });
+
+    test("CSS.rule-insertion", function () {
+      var style = document.createElement("style");
+      document.head.appendChild(style);
+
+      var sheet = style.sheet;
+      if (sheet && sheet.insertRule) {
+        sheet.insertRule(".sunset-test { color: cyan; }", 0);
+        if (sheet.cssRules.length !== 1)
+          throw Error("Rule count mismatch");
+      }
+
+      document.head.removeChild(style);
+    });
+
+    // 4. URL and encoding behaviour
+
+    test("URL.anchor-parser", function () {
+      var a = document.createElement("a");
+      a.href = "https://example.com/path?q=1";
+
+      if (a.hostname !== "example.com")
+        throw Error("Hostname mismatch");
+    });
+
+    test("Encoding.uri-roundtrip", function () {
+      var value = "Sunset test / 123";
+      if (decodeURIComponent(encodeURIComponent(value)) !== value)
+        throw Error("Encoding mismatch");
+    });
+
+    // 5. Bounded typed-array correctness
+
+    test("Memory.typed-array-bounds", function () {
+      var a = new Uint8Array(256);
+      var i;
+
+      for (i = 0; i < a.length; i++) {
+        a[i] = i & 255;
+      }
+
+      for (i = 0; i < a.length; i++) {
+        if (a[i] !== (i & 255))
+          throw Error("Mismatch at index " + i);
+      }
+    });
+
+    test("Memory.arraybuffer-view", function () {
+      var buffer = new ArrayBuffer(64);
+      var view = new Uint32Array(buffer);
+
+      view[0] = 123456;
+      if (view[0] !== 123456)
+        throw Error("View mismatch");
+    });
+
+    // 6. Small repeated lifecycle tests
+
+    test("Lifecycle.create-dispose", function () {
+      var i;
+      for (i = 0; i < 40; i++) {
+        var el = document.createElement("div");
+        el.appendChild(document.createTextNode("test"));
+        el.textContent = "";
+      }
+    });
+
+    // Finish
+
+    var passed = 0;
+    var errors = 0;
+    var j;
+
+    for (j = 0; j < results.length; j++) {
+      if (results[j].result === "PASS") passed++;
+      if (results[j].result === "ERROR") errors++;
+    }
+
+    record("suite.summary", "INFO",
+      "Passed: " + passed + " | Errors: " + errors);
+
+    progress.innerHTML =
+      "Completed " + results.length + " tests.";
+
+    status.innerHTML = errors === 0 ?
+      "COMPLETED // NO TEST ERRORS" :
+      "COMPLETED // ERRORS FOUND";
+
+    running = false;
+    runButton.disabled = false;
   }
-}
 
-runDiagnostics();
+  runButton.onclick = runSuite;
+
+  document.getElementById("copy").onclick = function () {
+    output.focus();
+    output.select();
+
+    try {
+      document.execCommand("copy");
+      status.innerHTML = "RESULTS COPY REQUESTED";
+    } catch (e) {
+      status.innerHTML = "SELECT AND COPY RESULTS MANUALLY";
+    }
+  };
+
+})();
 </script>
-
 </body>
 </html>
